@@ -2,7 +2,7 @@ const PROJECT_PREFIX = dataform.projectConfig.vars.project_prefix;
 
 const PREP_DATASET = `${PROJECT_PREFIX}_linkedin_data_prep`;
 const REPORT_DATASET = `${PROJECT_PREFIX}_linkedin_report`;
-const DATABASE = 'holini-2414'; --change it to your database name
+const DATABASE = 'holini-2414'; 
 const DATASET = `${PROJECT_PREFIX}`;
 const CAMPAIGN_RAW = 'linkedin_ad_analytics_by_campaign_raw';
 const CREATIVE_RAW = 'linkedin_ad_analytics_by_creative_raw';
