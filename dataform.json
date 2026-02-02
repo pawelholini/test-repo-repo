@@ -3,6 +3,6 @@
   "warehouse": "bigquery",
   "defaultLocation": "europe-west1",
   "vars": {
-    "project_prefix": "dash1"
+    "project_prefix": "holini"
   }
 }
