@@ -1,0 +1,24 @@
+config {
+    type: "table",
+    schema: constants.PREP_DATASET,
+    name: "dictionary_latest_conversion_details",
+    description: "Table with the most recent details for each LinkedIn conversion, de-duplicated by conversion_urn.",
+    tags: ["linkedin", "dictionary"],
+    assertions: {
+        uniqueKey: ["conversion_urn"]
+    }
+}
+
+SELECT
+    conversion_urn,
+    account_urn,
+    conversion_id,
+    name
+FROM ${ref(constants.DATABASE, constants.DATASET, constants.LOOKUP_CONVERSION)}
+QUALIFY
+    ROW_NUMBER() OVER (
+        PARTITION BY
+            conversion_urn
+        ORDER BY
+            last_modified_at DESC
+    ) = 1

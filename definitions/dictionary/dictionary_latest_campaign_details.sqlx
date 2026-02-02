@@ -1,0 +1,20 @@
+config {
+    type: "table",
+    schema: constants.PREP_DATASET,
+    name: "dictionary_latest_campaign_details",
+    description: "Table with the most recent name for each LinkedIn campaign, de-duplicated by campaign_urn.",
+    tags: ["linkedin", "dictionary"],
+    assertions: {
+        uniqueKey: ["campaign_urn"]
+    }
+}
+
+SELECT
+  campaign_urn,
+  campaign_name,
+  campaign_group_name,
+  objective_type
+FROM
+  ${ref(constants.DATABASE, constants.DATASET, constants.LOOKUP_CAMPAIGN)}
+QUALIFY
+  ROW_NUMBER() OVER (PARTITION BY campaign_urn ORDER BY last_modified_at DESC ) = 1

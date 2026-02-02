@@ -1,0 +1,65 @@
+config {
+    type: "operations",
+    schema: constants.REPORT_DATASET,
+    description: "Pivoted table showing LinkedIn creative performance by conversion type. The conversion types are determined dynamically.",
+    tags: ["linkedin", "report"],
+    hasOutput: true
+}
+
+  -- Step 1: Declare variables for the dynamic query
+DECLARE
+  pivot_columns STRING;
+DECLARE
+  dynamic_query STRING;
+  -- Step 2: Create a comma-separated, quoted list of all unique conversion names.
+  -- UPDATED: This now sanitizes the name AND collapses multiple underscores.
+SET
+  pivot_columns = (
+  SELECT
+    STRING_AGG( DISTINCT CONCAT( "'", name, "' AS ",
+    -- 1. (Inner) First, replace all non-alphanumeric chars with '_'
+    -- 2. (Outer) Then, replace all sequences of 2+ underscores with a single '_'
+    REGEXP_REPLACE( REGEXP_REPLACE(name, r'[^a-zA-Z0-9_]', '_'), r'_{2,}', '_' ) ) )
+      FROM
+        ${ref('dictionary_latest_conversion_details')}
+      WHERE
+        name IS NOT NULL );
+        -- Step 3: Build the final PIVOT query as a text string.
+        -- Note the addition of "CREATE OR REPLACE TABLE `${self()}` AS"
+        -- Step 3: Build the final PIVOT query as a text string.
+        -- CORRECTED: Removed the manual backticks around ${self()} and ${ref()}
+    SET
+      dynamic_query = FORMAT("""
+CREATE OR REPLACE TABLE ${self()} AS
+WITH combined_data AS (
+    SELECT
+        stats.* except(cost_in_local_currency,external_website_conversions),
+        campaigns.campaign_name,
+        campaigns.campaign_group_name,
+        campaigns.objective_type,
+        details.creative_name,
+        details.creative_type,
+        details.clickable_preview_url,
+        stats.cost_in_local_currency AS cost,
+        stats.external_website_conversions as total_external_website_conversions,
+        conv_lookup.name AS conversion_name,
+        conv_stats.external_website_conversions AS conversions
+    FROM
+        ${ref(constants.DATABASE, constants.DATASET, constants.PIVOTS_CAMPAIGN_CREATIVE_RAW)} AS stats
+        LEFT JOIN ${ref(constants.DATABASE, constants.DATASET, constants.PIVOTS_CAMPAIGN_CREATIVE_CONVERSION_RAW)} AS conv_stats
+            ON stats.date_start = conv_stats.date_start
+            AND stats.campaign_urn = conv_stats.campaign_urn
+            AND stats.creative_urn = conv_stats.creative_urn
+        LEFT JOIN ${ref("dictionary_latest_creative_details")} AS details ON stats.creative_urn = details.creative_urn
+        LEFT JOIN ${ref("dictionary_latest_campaign_details")} AS campaigns ON stats.campaign_urn = campaigns.campaign_urn
+        LEFT JOIN ${ref("dictionary_latest_conversion_details")} AS conv_lookup ON conv_stats.conversion_urn = conv_lookup.conversion_urn
+    )
+SELECT
+    *
+FROM
+    combined_data
+    PIVOT(SUM(COALESCE(conversions, 0)) FOR conversion_name IN (%s))
+""", pivot_columns);
+-- Step 4: Execute the dynamically created query.
+    EXECUTE IMMEDIATE
+      dynamic_query;

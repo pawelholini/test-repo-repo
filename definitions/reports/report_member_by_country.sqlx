@@ -1,0 +1,19 @@
+config {
+    type: "table",
+    schema: constants.REPORT_DATASET,
+    name: "report_member_by_country",
+    description: "Table with the report_member_by_region joined with urn values clear for humnan.",
+    tags: ["linkedin", "report"],
+}
+
+SELECT DISTINCT
+  stats.* except(cost_in_local_currency,external_website_conversions),
+  stats.cost_in_local_currency AS cost,
+  stats.external_website_conversions as total_conversions,
+  dictionary.value AS country
+FROM
+  ${ref(constants.DATABASE, constants.DATASET, constants.MEMBER_COUNTRY_RAW)} AS stats
+LEFT JOIN
+  ${ref(constants.LI_DIMENSIONS_DATABASE, constants.LI_DIMENSIONS_DATASET, constants.LI_DIMENSIONS_LOCATIONS)} AS dictionary
+ON
+  stats.country_code = dictionary.geo_code

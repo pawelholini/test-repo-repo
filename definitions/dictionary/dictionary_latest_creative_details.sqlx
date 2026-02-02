@@ -1,0 +1,26 @@
+config {
+    type: "table",
+    schema: constants.PREP_DATASET,
+    name: "dictionary_latest_creative_details",
+    description: "Table with the most recent details for each LinkedIn creative, de-duplicated by creative_urn.",
+    tags: ["linkedin", "dictionary"],
+    assertions: {
+        uniqueKey: ["creative_urn"],
+    }
+}
+
+SELECT
+    creative_urn,
+    clickable_preview_url,
+    creative_name,
+    creative_type,
+    campaign_urn
+FROM
+    ${ref(constants.DATABASE, constants.DATASET, constants.LOOKUP_CREATIVE)}
+QUALIFY
+    ROW_NUMBER() OVER (
+        PARTITION BY
+            creative_urn
+        ORDER BY
+            last_modified_at DESC
+    ) = 1
